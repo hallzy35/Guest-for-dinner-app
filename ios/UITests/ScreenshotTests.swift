@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 /// Walks the main screens with sample data (-demo) and saves a screenshot of each. CI runs this on an iPhone
 /// and an iPad simulator; the PNGs become the App Store screenshots and let changes be checked without a Mac.

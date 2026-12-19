@@ -62,7 +62,7 @@ struct NamePicker<Item: Identifiable & Named>: View where Item.ID == String {
             }
             .birchBackground()
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: prompt)
-            .searchFocused($focused)
+            .modifier(FocusSearch(focused: $focused))
             .onSubmit(of: .search) {
                 if let first = matches.first, norm(first.name) == norm(query) || !canCreate {
                     onPick(first)
@@ -76,6 +76,18 @@ struct NamePicker<Item: Identifiable & Named>: View where Item.ID == String {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .onAppear { focused = true }
+        }
+    }
+}
+
+/// Puts the cursor straight in the search field (iOS 18 and later).
+private struct FocusSearch: ViewModifier {
+    var focused: FocusState<Bool>.Binding
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.searchFocused(focused)
+        } else {
+            content
         }
     }
 }

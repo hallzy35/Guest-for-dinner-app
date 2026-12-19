@@ -168,10 +168,10 @@ struct HelpView: View {
                 ForEach(topic.tips, id: \.self) { tip in
                     Label(tip, systemImage: "lightbulb").font(.footnote).foregroundStyle(Palette.ochreInk)
                 }
-                ForEach(topic.trouble, id: \.0) { problem, fix in
+                ForEach(topic.trouble.indices, id: \.self) { i in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(problem).font(.subheadline.weight(.semibold))
-                        Text(fix).font(.subheadline).foregroundStyle(Palette.muted)
+                        Text(topic.trouble[i].0).font(.subheadline.weight(.semibold))
+                        Text(topic.trouble[i].1).font(.subheadline).foregroundStyle(Palette.muted)
                     }
                 }
             }

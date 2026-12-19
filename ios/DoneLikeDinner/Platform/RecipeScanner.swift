@@ -7,26 +7,18 @@ import DinnerKit
 /// Reads text from photographed pages on the device with Vision. Nothing leaves the phone.
 enum TextRecognizer {
     static func boxes(in image: CGImage) async throws -> [TextBox] {
-        try await withCheckedThrowingContinuation { continuation in
-            let request = VNRecognizeTextRequest { request, error in
-                if let error { continuation.resume(throwing: error); return }
-                let observations = request.results as? [VNRecognizedTextObservation] ?? []
-                let boxes = observations.compactMap { o -> TextBox? in
-                    guard let text = o.topCandidates(1).first?.string else { return nil }
-                    let b = o.boundingBox // origin bottom-left; flip to top-left
-                    return TextBox(text: text, minX: b.minX, minY: 1 - b.maxY, maxX: b.maxX, maxY: 1 - b.minY)
-                }
-                continuation.resume(returning: boxes)
-            }
+        try await Task.detached(priority: .userInitiated) {
+            let request = VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
             request.usesLanguageCorrection = true
             request.automaticallyDetectsLanguage = true
-            do {
-                try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
-            } catch {
-                continuation.resume(throwing: error)
+            try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
+            return (request.results ?? []).compactMap { o -> TextBox? in
+                guard let text = o.topCandidates(1).first?.string else { return nil }
+                let b = o.boundingBox // Vision's origin is bottom-left; flip to top-left
+                return TextBox(text: text, minX: b.minX, minY: 1 - b.maxY, maxX: b.maxX, maxY: 1 - b.minY)
             }
-        }
+        }.value
     }
 
     /// Lines from several pages, each page in reading order.
@@ -57,7 +49,7 @@ struct DocumentCamera: UIViewControllerRepresentable {
         let parent: DocumentCamera
         init(_ parent: DocumentCamera) { self.parent = parent }
         func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
-            parent.onScan((0..<scan.pageCount).map(scan.imageOfPage))
+            parent.onScan((0..<scan.pageCount).map { scan.imageOfPage(at: $0) })
             parent.dismiss()
         }
         func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) { parent.dismiss() }
