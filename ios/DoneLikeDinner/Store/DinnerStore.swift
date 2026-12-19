@@ -328,8 +328,8 @@ final class DinnerStore {
         var lastFetch: Date?
     }
 
-    private static var privateURL: URL { AppConfig.sharedFolder.appendingPathComponent("private.json") }
-    private static var recipesURL: URL { AppConfig.sharedFolder.appendingPathComponent("recipes.json") }
+    nonisolated private static var privateURL: URL { AppConfig.sharedFolder.appendingPathComponent("private.json") }
+    nonisolated private static var recipesURL: URL { AppConfig.sharedFolder.appendingPathComponent("recipes.json") }
 
     private func load() {
         let decoder = JSONDecoder()
