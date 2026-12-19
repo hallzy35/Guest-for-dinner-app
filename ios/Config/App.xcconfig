@@ -1,0 +1,15 @@
+// The one place to set the app's identity. CI overrides APP_BUNDLE_ID and DEVELOPMENT_TEAM from the
+// repository's Actions variables, so these defaults only matter for unsigned simulator builds.
+//
+// Everything else derives from APP_BUNDLE_ID:
+//   widget extension   $(APP_BUNDLE_ID).widgets
+//   App Group          group.$(APP_BUNDLE_ID)
+//   iCloud container   iCloud.$(APP_BUNDLE_ID)
+APP_BUNDLE_ID = com.example.donelikedinner
+DEVELOPMENT_TEAM =
+
+MARKETING_VERSION = 1.0
+CURRENT_PROJECT_VERSION = 1
+
+// NO for unsigned simulator builds (CI, screenshots): CloudKit needs a signed build with the iCloud entitlement.
+DLD_CLOUDKIT = YES

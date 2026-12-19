@@ -1,0 +1,72 @@
+name: iOS app
+
+on:
+  push:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dinnerkit:
+    name: DinnerKit tests (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+        working-directory: ios/DinnerKit
+
+  app:
+    name: Build, UI tests and screenshots
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode and simulators
+        run: scripts/select-xcode.sh
+      - name: Generate the Xcode project
+        run: |
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate
+          mkdir -p build/screenshots
+      - name: DinnerKit tests (iOS simulator)
+        working-directory: ios/DinnerKit
+        run: xcodebuild test -scheme DinnerKit -destination "id=$IPHONE_SIM" -quiet
+      - name: Build and test on iPhone
+        run: |
+          set -o pipefail
+          xcodebuild test -project DoneLikeDinner.xcodeproj -scheme DoneLikeDinner \
+            -destination "id=$IPHONE_SIM" -resultBundlePath build/iphone.xcresult \
+            CODE_SIGNING_ALLOWED=NO DLD_CLOUDKIT=NO \
+            TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/screenshots" 2>&1 | tee build/iphone.log | { grep -E "error:|Test Case|\*\*" || true; }
+      - name: Test on iPad
+        run: |
+          set -o pipefail
+          xcodebuild test -project DoneLikeDinner.xcodeproj -scheme DoneLikeDinner \
+            -destination "id=$IPAD_SIM" -resultBundlePath build/ipad.xcresult \
+            CODE_SIGNING_ALLOWED=NO DLD_CLOUDKIT=NO \
+            TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/screenshots" 2>&1 | tee build/ipad.log | { grep -E "error:|Test Case|\*\*" || true; }
+      - name: Save screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: ios/build/screenshots
+          if-no-files-found: warn
+      - name: Save logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: ios/build/*.log
