@@ -192,7 +192,7 @@ struct RecipeTile: View {
         let served = dishHistory(store.state, dishId: recipe.id).count
         VStack(alignment: .leading, spacing: 6) {
             Text(recipe.name).font(.display(.headline)).foregroundStyle(Palette.ink).multilineTextAlignment(.leading).lineLimit(2)
-            let meta = [recipe.category, recipe.course].filter { !$0.isEmpty }.joined(separator: " · ")
+            let meta = (norm(recipe.category) == norm(recipe.course) ? [recipe.course] : [recipe.category, recipe.course]).filter { !$0.isEmpty }.joined(separator: " · ")
             if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(Palette.muted) }
             if !recipe.mainIngredient.isEmpty { Text(recipe.mainIngredient).font(.subheadline).foregroundStyle(Palette.ink) }
             Spacer(minLength: 0)

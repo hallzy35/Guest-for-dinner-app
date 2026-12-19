@@ -94,16 +94,16 @@ struct GuestDetailView: View {
             Section {
                 TextField("Name", text: field(\.name)).font(.display(.title3))
                 LabeledContent {
-                    TextField("G&T, dry white, no alcohol", text: field(\.drinks))
+                    TextField("e.g. G&T, dry white, no alcohol", text: field(\.drinks))
                 } label: { Label("Drinks", systemImage: Flag.drink.symbol) }
                 LabeledContent {
-                    TextField("shellfish, tree nuts", text: $allergies).onChange(of: allergies) { _, v in update(debounced: true) { $0.allergies = splitList(v) } }
+                    TextField("e.g. shellfish, tree nuts", text: $allergies).onChange(of: allergies) { _, v in update(debounced: true) { $0.allergies = splitList(v) } }
                 } label: { Label("Allergies", systemImage: Flag.allergy.symbol).foregroundStyle(Palette.allergyInk) }
                 LabeledContent {
-                    TextField("mushrooms, coriander", text: $dislikes).onChange(of: dislikes) { _, v in update(debounced: true) { $0.dislikes = splitList(v) } }
+                    TextField("e.g. mushrooms, coriander", text: $dislikes).onChange(of: dislikes) { _, v in update(debounced: true) { $0.dislikes = splitList(v) } }
                 } label: { Label("Dislikes", systemImage: Flag.dislike.symbol) }
                 LabeledContent {
-                    TextField("anything chocolate", text: field(\.likes))
+                    TextField("e.g. anything chocolate", text: field(\.likes))
                 } label: { Label("Loves", systemImage: Flag.like.symbol) }
                 TextField("Partner, kids, dietary needs, where they like to sit…", text: field(\.notes), axis: .vertical).lineLimit(2...8)
             } footer: {
@@ -131,11 +131,12 @@ struct GuestDetailView: View {
                 ForEach(hist) { e in
                     NavigationLink(value: Route.event(e.id)) {
                         VStack(alignment: .leading, spacing: 4) {
-                            HStack {
+                            HStack(alignment: .firstTextBaseline) {
                                 Text(DateText.short(e.date)).font(.subheadline.weight(.semibold))
-                                if !e.title.isEmpty { Text("· \(e.title)").font(.subheadline) }
+                                Spacer()
                                 if isPlanned(e, today: store.today) { TagView(flag: .planned, text: "Planned") }
                             }
+                            if !e.title.isEmpty { Text(e.title).font(.subheadline) }
                             Text(sortedMenu(store.state, e).map { store.recipeName($0.dishId) }.joined(separator: ", ").ifEmpty("No dishes recorded"))
                                 .font(.footnote).foregroundStyle(Palette.muted)
                             let others = e.guestIds.filter { $0 != g.id }.map(store.guestName)

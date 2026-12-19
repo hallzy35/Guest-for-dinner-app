@@ -15,7 +15,7 @@ final class ScreenshotTests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-demo", "-AppleLanguages", "(en-GB)", "-AppleLocale", "en_GB"]
         if let link { app.launchArguments += ["-link", link] }
-        if dark { app.launchArguments += ["-UIUserInterfaceStyle", "dark"] }
+        if dark { app.launchArguments += ["-dark"] }
         app.launch()
     }
 

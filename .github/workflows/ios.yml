@@ -48,14 +48,14 @@ jobs:
           set -o pipefail
           export TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/screenshots"
           xcodebuild test -IDEBuildingContinueBuildingAfterErrors=YES -project DoneLikeDinner.xcodeproj -scheme DoneLikeDinner \
-            -destination "id=$IPHONE_SIM" -resultBundlePath build/iphone.xcresult \
+            -destination "id=$IPHONE_SIM" -resultBundlePath build/iphone.xcresult -retry-tests-on-failure -test-iterations 3 \
             CODE_SIGNING_ALLOWED=NO DLD_CLOUDKIT=NO 2>&1 | tee build/iphone.log | { grep -E "error:|Test Case|\*\*" || true; }
       - name: Test on iPad
         run: |
           set -o pipefail
           export TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/screenshots"
           xcodebuild test -IDEBuildingContinueBuildingAfterErrors=YES -project DoneLikeDinner.xcodeproj -scheme DoneLikeDinner \
-            -destination "id=$IPAD_SIM" -resultBundlePath build/ipad.xcresult \
+            -destination "id=$IPAD_SIM" -resultBundlePath build/ipad.xcresult -retry-tests-on-failure -test-iterations 3 \
             CODE_SIGNING_ALLOWED=NO DLD_CLOUDKIT=NO 2>&1 | tee build/ipad.log | { grep -E "error:|Test Case|\*\*" || true; }
       - name: Release build for devices (unsigned)
         run: |

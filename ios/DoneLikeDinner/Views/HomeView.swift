@@ -152,11 +152,11 @@ struct EventCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text(DateText.short(event.date)).font(.headline).foregroundStyle(Palette.ink)
-                if !event.title.isEmpty { Text("· \(event.title)").font(.headline).foregroundStyle(Palette.ink).lineLimit(1) }
+                Text(DateText.short(event.date).uppercased()).font(.caption.weight(.bold)).kerning(0.6).foregroundStyle(Palette.ochreInk)
                 Spacer()
                 if isPlanned(event, today: store.today) { TagView(flag: .planned, text: "Planned") }
             }
+            Text(event.displayTitle).font(.display(.headline)).foregroundStyle(Palette.ink).lineLimit(2)
             line("Guests", event.guestIds.map(store.guestName).joined(separator: ", "))
             line("Menu", sortedMenu(store.state, event).map { store.recipeName($0.dishId) }.joined(separator: ", "))
         }

@@ -30,6 +30,7 @@ struct DoneLikeDinnerApp: App {
                 .environment(store)
                 .environment(router)
                 .tint(Palette.pine)
+                .preferredColorScheme(AppConfig.isDemo && ProcessInfo.processInfo.arguments.contains("-dark") ? .dark : nil)
                 .onOpenURL { url in
                     if let link = DeepLink(url: url) { router.open(link) }
                 }
