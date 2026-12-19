@@ -28,8 +28,8 @@ Wait for the “Welcome to the Apple Developer Program” email. Then find your 
 
 ### 2. Choose the bundle ID
 A reverse-domain name that’s yours, for example `com.yourname.donelikedinner`. It can’t be changed after the
-first upload. Put it in GitHub as a **variable** (not a secret), and also in `ios/Config/App.xcconfig`
-(`APP_BUNDLE_ID = …`), replacing `com.example.donelikedinner`. Everything else is derived from it:
+first upload. Put it in GitHub as a **variable** (not a secret) named `APP_BUNDLE_ID`; the upload uses it in
+place of the placeholder `com.example.donelikedinner` in `Config/App.xcconfig`. Everything else is derived from it:
 
 | What | Value |
 |---|---|
@@ -38,14 +38,24 @@ first upload. Put it in GitHub as a **variable** (not a secret), and also in `io
 | App Group | `group.<bundle ID>` |
 | iCloud container | `iCloud.<bundle ID>` |
 
-You don’t need to register these yourself: the upload creates the identifiers, the App Group and the iCloud
-container automatically the first time. If you’d rather do it by hand, use
-[Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list).
+Register them at [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list)
+(about ten minutes of web forms; App Store Connect needs the app’s ID to exist before step 3):
+
+1. Identifiers › ＋ › **App Groups** › `group.<bundle ID>`.
+2. Identifiers › ＋ › **iCloud Containers** › `iCloud.<bundle ID>`.
+3. Identifiers › ＋ › **App IDs** › App › Bundle ID `<bundle ID>`, description “Done Like Dinner”. Tick **App Groups**,
+   **iCloud** (choose “Include CloudKit support”) and **Push Notifications**. Save, then edit it: App Groups ›
+   Configure › pick the group; iCloud › Configure › pick the container.
+4. Identifiers › ＋ › **App IDs** › App › Bundle ID `<bundle ID>.widgets`, description “Done Like Dinner widget”.
+   Tick **App Groups** and configure it with the same group.
+
+(Xcode’s automatic signing can usually create these during the first upload, but registering them yourself
+avoids a failed first run.)
 
 ### 3. Create the app in App Store Connect
 [appstoreconnect.apple.com](https://appstoreconnect.apple.com) › Apps › ＋ › New App.
 - Platform iOS, Name **Done Like Dinner** (if it’s taken, see `docs/app-store/listing.md`), language English (U.K.) or (Canada).
-- Bundle ID: pick yours. If it isn’t listed yet, run step 6 once (the upload fails at the end but registers the ID), then come back.
+- Bundle ID: pick the one you registered in step 2.
 - SKU: anything, e.g. `donelikedinner`.
 
 ### 4. Make an App Store Connect API key and add the GitHub settings
@@ -70,7 +80,7 @@ There are no certificates or `.p12` files to make: signing is cloud-managed by A
 TestFlight builds use iCloud’s **Production** environment. It starts empty and must be given the schema
 before the app can save anything.
 
-1. [CloudKit Console](https://icloud.developer.apple.com) › your container `iCloud.<bundle ID>` (it appears after the first upload in step 6).
+1. [CloudKit Console](https://icloud.developer.apple.com) › your container `iCloud.<bundle ID>`.
 2. Top right › your account › **Manage Tokens** › create a **Management Token**. Add it in GitHub as the secret `CLOUDKIT_MANAGEMENT_TOKEN`.
 3. GitHub › Actions › **CloudKit schema** › Run workflow. This loads `ios/CloudKit/schema.ckdb` into Development.
 4. Back in CloudKit Console › **Deploy Schema Changes…** › Deploy. That puts it in Production.
@@ -84,10 +94,13 @@ GitHub › Actions › **TestFlight** › Run workflow. About 15–20 minutes la
 algorithms mentioned above”; the app already declares this).
 
 ### 7. Invite the family
-See `docs/app-store/testflight.md`. In short: for a household, add each person in App Store Connect › Users
-and Access, tick “Access to TestFlight”, then add them to an internal testing group. They install the
-**TestFlight** app and accept the email invitation. External testing (a public link) needs a short Beta App
-Review first; the notes for it are in `docs/app-store/review-notes.md`.
+App Store Connect › your app › TestFlight › External Testing › ＋ › a group called “Family”. Add the build,
+paste `docs/app-store/whats-new.txt` as What to Test, and add each person’s email (or turn on a public link
+and send it in the family chat). They install Apple’s **TestFlight** app and accept the invitation. The first
+build waits for Beta App Review, usually under a day; later builds go straight out. To send every new build
+to the group automatically, set the repository variable `TESTFLIGHT_GROUPS` to `Family`.
+The privacy policy URL (step 8) has to be live before external testing. Details and the other option are in
+`docs/app-store/testflight.md`.
 
 ### 8. Publish the privacy and support pages
 They’re `privacy.html` and `support.html` at the top of the repository and go live on GitHub Pages when this

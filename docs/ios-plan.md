@@ -98,20 +98,13 @@ privacy.html, support.html    served by the existing GitHub Pages deploy (App St
 
 ## 8. What Ian does (no Mac needed)
 
-The authoritative step-by-step version is in `ios/README.md`. In short:
+The step-by-step version, with where to click, is `ios/README.md`. In short:
 
-1. Finish Apple Developer Program enrolment ($99 USD a year). Note the **Team ID** (developer.apple.com → Membership).
-2. Choose the bundle ID, for example `ca.<yourname>.donelikedinner`.
-3. At developer.apple.com → Certificates, IDs & Profiles (web):
-   - Register the App Group `group.<bundle id>` and the iCloud container `iCloud.<bundle id>`.
-   - Register the App ID `<bundle id>` with the iCloud (CloudKit, using that container), App Groups and Push Notifications capabilities.
-   - Register the App ID `<bundle id>.widgets` with App Groups.
-4. App Store Connect → Apps → ＋ New App, with the bundle ID above. Then fill in the privacy policy URL, support URL and privacy answers from `docs/app-store/`.
-5. App Store Connect → Users and Access → Integrations → **App Store Connect API**. Create a key with the **Admin** role, which cloud signing needs, and download the `.p8`, which can only be downloaded once.
-6. CloudKit Console (icloud.developer.apple.com) → the container → **Tokens & Keys** → create a **management token**.
-7. GitHub → repo Settings → Secrets and variables → Actions:
-   - Secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64` (the .p8 file, base64-encoded), `CLOUDKIT_MANAGEMENT_TOKEN`
-   - Variables: `APPLE_TEAM_ID`, `APP_BUNDLE_ID`
-8. Actions → **CloudKit schema** → Run. Then in CloudKit Console → Schema → **Deploy Schema Changes…** to Production.
-9. Actions → **TestFlight** → Run. About 20 minutes later the build appears in App Store Connect → TestFlight.
-10. TestFlight → External Testing → create the group "Family", add the build, paste the "What to Test" text, and add family members' emails. The first build waits for Beta App Review.
+1. Finish Apple Developer Program enrolment ($99 USD a year). Note the **Team ID**.
+2. Choose the bundle ID, for example `ca.<yourname>.donelikedinner`, and register four identifiers on developer.apple.com: the App Group `group.<bundle id>`, the iCloud container `iCloud.<bundle id>`, the app's App ID (App Groups, iCloud with CloudKit, Push Notifications) and the widget's App ID `<bundle id>.widgets` (App Groups).
+3. App Store Connect → Apps → ＋ New App with that bundle ID.
+4. App Store Connect → Users and Access → Integrations → App Store Connect API → a key with the **Admin** role. Download the `.p8` (one chance only).
+5. GitHub → Settings → Secrets and variables → Actions. Secrets: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (the .p8 file's text). Variables: `APPLE_TEAM_ID`, `APP_BUNDLE_ID`.
+6. CloudKit Console → a **management token** → GitHub secret `CLOUDKIT_MANAGEMENT_TOKEN`. Actions → **CloudKit schema** → Run, then CloudKit Console → **Deploy Schema Changes…** to Production.
+7. Actions → **TestFlight** → Run. About 20 minutes later the build is in TestFlight.
+8. Merge the branch so `privacy.html` and `support.html` go live, fill in the App Privacy answers and URLs from `docs/app-store/`, then TestFlight → External Testing → a "Family" group with the build and the family's emails. The first build waits for Beta App Review.
