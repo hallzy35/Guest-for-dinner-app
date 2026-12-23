@@ -40,7 +40,6 @@ platform :ios do
       output_name: "DoneLikeDinner.ipa",
       clean: true,
       xcargs: "#{auth} #{settings}",
-      export_xcargs: auth,
       export_options: {
         method: "app-store-connect",
         signingStyle: "automatic",
