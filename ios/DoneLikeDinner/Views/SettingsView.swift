@@ -7,7 +7,6 @@ struct SettingsView: View {
     @State private var importing = false
     @State private var exporting = false
     @State private var exportDoc: BackupDocument?
-    @State private var preview: ImportPreview?
     @State private var message: String?
 
     var body: some View {
@@ -53,9 +52,9 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.import")
             } header: { Text("Backups") } footer: {
                 if let last = store.profile.lastBackup {
-                    Text("Last backup \(last.formatted(.relative(presentation: .named))). Backups work with the web version too.")
+                    Text("Last backup \(last.formatted(.relative(presentation: .named))). Backups work with the web version too. You can import a recipe file here as well.")
                 } else {
-                    Text("Import a backup file from the web version to bring your guests, dinners and recipes across. You’ll see what will change first.")
+                    Text("Import a backup file from the web version to bring your guests, dinners and recipes across, or any recipe file. You’ll see what will change first.")
                 }
             }
 
@@ -81,21 +80,10 @@ struct SettingsView: View {
         .birchBackground()
         .navigationTitle("Settings")
         .onDisappear { Task { await store.updateMyCredits() } }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
-            do {
-                let url = try result.get()
-                let access = url.startAccessingSecurityScopedResource()
-                defer { if access { url.stopAccessingSecurityScopedResource() } }
-                let (state, summary) = try store.previewImport(Data(contentsOf: url))
-                preview = ImportPreview(state: state, summary: summary)
-            } catch {
-                message = (error as? LocalizedError)?.errorDescription ?? "That file couldn’t be read."
-            }
-        }
+        .importsFile(isPresented: $importing)
         .fileExporter(isPresented: $exporting, document: exportDoc, contentType: .json, defaultFilename: "done-like-dinner-backup-\(isoDay())") { result in
             if case .success = result { store.toast = "Backup saved" }
         }
-        .sheet(item: $preview) { p in ImportPreviewSheet(preview: p) }
         .alert("Backup", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(message ?? "") }
@@ -107,57 +95,6 @@ struct SettingsView: View {
             exporting = true
         } catch {
             message = "Couldn’t make the backup: \(error.localizedDescription)"
-        }
-    }
-}
-
-struct ImportPreview: Identifiable {
-    let id = UUID()
-    let state: DinnerState
-    let summary: MergeSummary
-}
-
-private struct ImportPreviewSheet: View {
-    @Environment(DinnerStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    let preview: ImportPreview
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if preview.summary.hasChanges {
-                    Section {
-                        row("Guests", preview.summary.guests)
-                        row("Dinners", preview.summary.events)
-                        row("Recipes", preview.summary.recipes)
-                    } footer: {
-                        Text("Where the same thing was changed in both places, the most recent edit is kept. Recipes someone else in the family added are never overwritten.")
-                    }
-                } else {
-                    Text("Everything in this file is already here. Nothing will change.")
-                }
-            }
-            .navigationTitle("Import backup")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Import") {
-                        store.applyImport(preview.state)
-                        store.toast = "Backup imported"
-                        dismiss()
-                    }
-                    .disabled(!preview.summary.hasChanges)
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
-    }
-
-    private func row(_ title: String, _ c: MergeCounts) -> some View {
-        LabeledContent(title) {
-            Text([c.added > 0 ? "\(c.added) new" : nil, c.updated > 0 ? "\(c.updated) updated" : nil, c.removed > 0 ? "\(c.removed) removed" : nil]
-                .compactMap { $0 }.joined(separator: " · ").ifEmpty("No change"))
         }
     }
 }

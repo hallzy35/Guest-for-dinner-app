@@ -80,13 +80,13 @@ private func byName(_ a: Recipe, _ b: Recipe) -> Int {
 
 public func filterDishes(_ dishes: [Recipe], _ f: DishFilters = DishFilters()) -> [Recipe] {
     let q = norm(f.q)
-    let addedBy = f.addedBy.map(creditKey)
+    let addedBy = f.addedBy.map(nameKey)
     return dishes.filter { d in
         if !q.isEmpty && !norm(([d.name, d.mainIngredient, d.cuisine, d.source, d.course] + d.ingredients).joined(separator: " ")).contains(q) { return false }
         if !f.category.isEmpty && d.category != f.category { return false }
         if !f.course.isEmpty && d.course != f.course { return false }
         if !f.cuisine.isEmpty && d.cuisine != f.cuisine { return false }
-        if let addedBy, creditKey(d.credit) != addedBy { return false }
+        if let addedBy, nameKey(d.credit) != addedBy { return false }
         if f.style != 0 && d.style != f.style { return false }
         if f.complexity != 0 && d.complexity != f.complexity { return false }
         if f.minStars != 0 && d.stars < f.minStars { return false }

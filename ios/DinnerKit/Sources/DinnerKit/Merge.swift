@@ -100,11 +100,15 @@ public func mergeDishes(_ state: DinnerState, keep keepId: String, drop dropId: 
 
 public struct MergeCounts: Equatable, Sendable {
     public var added = 0, updated = 0, removed = 0
-    public init(added: Int = 0, updated: Int = 0, removed: Int = 0) {
+    /// In the file but not used: the copy here is newer, or it was deleted here since.
+    public var skipped = 0
+    public init(added: Int = 0, updated: Int = 0, removed: Int = 0, skipped: Int = 0) {
         self.added = added
         self.updated = updated
         self.removed = removed
+        self.skipped = skipped
     }
+    /// Whether nothing here changes.
     public var isEmpty: Bool { added == 0 && updated == 0 && removed == 0 }
 }
 
@@ -124,7 +128,15 @@ private func sameContent<T: DinnerRecord>(_ a: T, _ b: T) -> Bool {
     return a == b
 }
 
-private func mergeStore<T: DinnerRecord>(_ local: [T], _ theirs: [T], deleted: [String: Tombstone]) -> ([T], MergeCounts) {
+/// The same recipe card, whoever it's credited to and whenever it was saved. The name is left out.
+func sameCard(_ a: Recipe, _ b: Recipe) -> Bool {
+    var a = a
+    (a.id, a.name, a.updatedAt, a.authorID, a.authorName, a.archived) = (b.id, b.name, b.updatedAt, b.authorID, b.authorName, b.archived)
+    return a == b
+}
+
+private func mergeStore<T: DinnerRecord>(_ local: [T], _ theirs: [T], deleted: [String: Tombstone],
+                                         same: (T, T) -> Bool = sameContent) -> ([T], MergeCounts) {
     let stamp = { (r: T?) in r?.updatedAt ?? "" }
     let mineById = Dictionary(local.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     let theirsById = Dictionary(theirs.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -140,9 +152,10 @@ private func mergeStore<T: DinnerRecord>(_ local: [T], _ theirs: [T], deleted: [
             pick = other!
         }
         if let gone = deleted[id], gone.deletedAt >= stamp(pick) {
-            if mine != nil { counts.removed += 1 }
+            if mine != nil { counts.removed += 1 } else { counts.skipped += 1 }
             continue
         }
+        if let mine, let other, pick == mine, !same(mine, other) { counts.skipped += 1 }
         if mine == nil { counts.added += 1 } else if pick != mine { counts.updated += 1 }
         out.append(pick)
     }
@@ -153,8 +166,14 @@ private func mergeStore<T: DinnerRecord>(_ local: [T], _ theirs: [T], deleted: [
 /// - a record on only one side is kept; on both, the more recent edit wins (ties keep this device's);
 /// - a deletion sticks unless the record was edited again after it was deleted;
 /// - guests and dishes with different ids but the same name are treated as one record, so the same
-///   recipe file loaded twice doesn't double up.
+///   recipe file loaded twice doesn't double up. Recipes removed from the book don't count as the same.
 public func mergeBackup(local: DinnerState, incoming: DinnerState) -> (state: DinnerState, summary: MergeSummary) {
+    let r = mergeBackupTracked(local: local, incoming: incoming)
+    return (r.state, r.summary)
+}
+
+/// Also returns which recipe here each recipe matched by name became (file id → id here).
+func mergeBackupTracked(local: DinnerState, incoming: DinnerState) -> (state: DinnerState, summary: MergeSummary, sameDish: [String: String]) {
     var deleted: [String: Tombstone] = [:]
     var deletedOrder: [String] = []
     for t in local.deleted + incoming.deleted {
@@ -172,8 +191,14 @@ public func mergeBackup(local: DinnerState, incoming: DinnerState) -> (state: Di
         if let twin = findByName(local.guests, r.name), incoming.guest(twin.id) == nil { sameGuest[r.id] = twin.id }
     }
     var sameDish: [String: String] = [:]
+    var taken: [String: Recipe] = [:]
+    let byName = recipesByName(local.recipes)
     for r in incoming.recipes where local.recipe(r.id) == nil {
-        if let twin = findByName(local.recipes, r.name), incoming.recipe(twin.id) == nil { sameDish[r.id] = twin.id }
+        guard let twin = byName[nameKey(r.name)], incoming.recipe(twin.id) == nil else { continue }
+        // Two different recipes in the file that share a name stay two; only the first is matched.
+        if let first = taken[twin.id], !sameCard(first, r) { continue }
+        if taken[twin.id] == nil { taken[twin.id] = r }
+        sameDish[r.id] = twin.id
     }
     let gid = { (id: String) in sameGuest[id] ?? id }
     let did = { (id: String) in sameDish[id] ?? id }
@@ -188,7 +213,10 @@ public func mergeBackup(local: DinnerState, incoming: DinnerState) -> (state: Di
         var d = d
         d.id = did(d.id)
         // Files from the web app don't say who a recipe came from, so keep what's recorded here.
-        if d.credit.isEmpty, let known = local.recipe(d.id)?.credit, !known.isEmpty { d.authorName = known }
+        if let known = local.recipe(d.id) {
+            if d.credit.isEmpty, !known.credit.isEmpty { d.authorName = known.authorName }
+            if d.authorID == nil { d.authorID = known.authorID }
+        }
         return d
     }
     let theirEvents = incoming.events.map { e -> DinnerEvent in
@@ -204,7 +232,7 @@ public func mergeBackup(local: DinnerState, incoming: DinnerState) -> (state: Di
     summary.matchedByName = sameGuest.count + sameDish.count
     var out = DinnerState(deleted: deletedOrder.map { deleted[$0]! })
     (out.guests, summary.guests) = mergeStore(local.guests, theirGuests, deleted: deleted)
-    (out.recipes, summary.recipes) = mergeStore(local.recipes, theirDishes, deleted: deleted)
+    (out.recipes, summary.recipes) = mergeStore(local.recipes, theirDishes, deleted: deleted, same: sameCard)
     (out.events, summary.events) = mergeStore(local.events, theirEvents, deleted: deleted)
 
     // Drop references to guests and dishes that were deleted.
@@ -223,5 +251,5 @@ public func mergeBackup(local: DinnerState, incoming: DinnerState) -> (state: Di
         g.favorites = g.favorites.filter(live)
         return g
     }
-    return (out, summary)
+    return (out, summary, sameDish)
 }

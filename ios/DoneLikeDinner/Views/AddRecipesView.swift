@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 import DinnerKit
 
 /// Every way to get recipes in: one at a time, scanned from a page, a list of titles, or a recipe file.
@@ -9,8 +8,6 @@ struct AddRecipesView: View {
     @State private var newName = ""
     @State private var editing: Recipe?
     @State private var showingFile = false
-    @State private var fileItems: [RecipeImportItem]?
-    @State private var error: String?
 
     var body: some View {
         Form {
@@ -32,13 +29,10 @@ struct AddRecipesView: View {
                     OptionRow(symbol: "list.bullet.rectangle", title: "Many at once", detail: "Paste or scan a list of titles")
                 }
                 Button { showingFile = true } label: {
-                    OptionRow(symbol: "doc.text", title: "Recipe file", detail: "Load a .json recipe file")
+                    OptionRow(symbol: "doc.text", title: "Recipe file", detail: "Load a .json recipe or backup file")
                 }
                 .tint(.primary)
-            }
-
-            if let error {
-                Section { Text(error).foregroundStyle(Palette.allergyInk) }
+                .accessibilityIdentifier("addRecipe.file")
             }
 
             Section {
@@ -51,20 +45,7 @@ struct AddRecipesView: View {
         .birchBackground()
         .navigationTitle("Add recipes")
         .toolbar { NavigationLink(value: Route.help("add-recipes")) { Image(systemName: "questionmark.circle") }.accessibilityLabel("Help") }
-        .fileImporter(isPresented: $showingFile, allowedContentTypes: [.json]) { result in
-            do {
-                let url = try result.get()
-                let access = url.startAccessingSecurityScopedResource()
-                defer { if access { url.stopAccessingSecurityScopedResource() } }
-                fileItems = try planRecipeImport(store.state, Data(contentsOf: url))
-                error = nil
-            } catch {
-                self.error = (error as? LocalizedError)?.errorDescription ?? "That file couldn’t be read as recipes."
-            }
-        }
-        .sheet(item: Binding(get: { fileItems.map(FilePlan.init) }, set: { if $0 == nil { fileItems = nil } })) { plan in
-            RecipeFileReview(items: plan.items)
-        }
+        .importsFile(isPresented: $showingFile)
     }
 
     private func addOne() {
@@ -75,11 +56,6 @@ struct AddRecipesView: View {
         newName = ""
         store.toast = existed ? "\(r.name) is already in the recipes" : "Added \(r.name)"
         router.push(.recipe(r.id))
-    }
-
-    private struct FilePlan: Identifiable {
-        let items: [RecipeImportItem]
-        var id: Int { items.count }
     }
 }
 
@@ -161,47 +137,5 @@ struct AddManyView: View {
         .scrollContentBackground(.hidden)
         .birchBackground()
         .navigationTitle("Many at once")
-    }
-}
-
-/// The recipes in a file, shown before anything changes.
-struct RecipeFileReview: View {
-    @Environment(DinnerStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    let items: [RecipeImportItem]
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    ForEach(items) { item in
-                        HStack {
-                            Text(item.recipe.name)
-                            Spacer()
-                            if let existing = item.existing {
-                                Text(store.canEdit(existing) ? "Updates existing" : "Someone else’s · skipped")
-                                    .font(.caption).foregroundStyle(Palette.muted)
-                            } else {
-                                Text("New").font(.caption.weight(.semibold)).foregroundStyle(Palette.pine)
-                            }
-                        }
-                    }
-                } header: { Text(plural(items.count, "recipe")) }
-            }
-            .navigationTitle("Recipe file")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Load") {
-                        let r = store.loadRecipeFile(items)
-                        var parts = ["Added \(r.added)", "updated \(r.updated)"]
-                        if r.skipped > 0 { parts.append("skipped \(r.skipped)") }
-                        store.toast = parts.joined(separator: ", ")
-                        dismiss()
-                    }
-                }
-            }
-        }
     }
 }

@@ -224,19 +224,20 @@ final class DinnerStore {
 
     // MARK: - backups and imports
 
-    /// What importing this backup would change, before anything is saved.
-    func previewImport(_ data: Data) throws -> (state: DinnerState, summary: MergeSummary) {
-        let incoming = try readBackup(data)
-        var (merged, summary) = mergeBackup(local: state, incoming: incoming)
-        let unchanged = Set(merged.recipes.filter { $0 == state.recipe($0.id) }.map(\.id))
-        // Count a recipe once: ones the merge already added or updated are in the summary.
-        let credited = applyCredits(&merged.recipes, readCredits(data)).intersection(unchanged)
-        summary.recipes.updated += credited.filter { id in state.recipe(id).map(canEdit) ?? false }.count
-        return (merged, summary)
+    /// What importing this file would change, before anything is saved. Takes a backup or a recipe file.
+    func previewImport(_ data: Data) throws -> ImportPlan {
+        try planImport(data, into: state) { canEdit($0) }
+    }
+
+    /// Imports a file. It's worked out again first, in case something arrived from iCloud since the preview.
+    func importFile(_ data: Data) throws -> ImportPlan {
+        let plan = try previewImport(data)
+        applyImport(plan.state)
+        return plan
     }
 
     /// Applies a merged backup. Recipes someone else wrote are never overwritten.
-    func applyImport(_ merged: DinnerState) {
+    private func applyImport(_ merged: DinnerState) {
         let before = state
         for g in merged.guests where g != before.guest(g.id) { upsertQuiet(&state.guests, g); privateChanged(.guest, g.id, persistNow: false) }
         for e in merged.events where e != before.event(e.id) { upsertQuiet(&state.events, e); privateChanged(.event, e.id, persistNow: false) }
@@ -272,20 +273,6 @@ final class DinnerStore {
             added += 1
         }
         return added
-    }
-
-    /// Loads recipe cards from a recipe file: new ones are added, ones already in the book are updated (if yours).
-    func loadRecipeFile(_ items: [RecipeImportItem]) -> (added: Int, updated: Int, skipped: Int) {
-        var added = 0, updated = 0, skipped = 0
-        for item in items {
-            if let existing = findByName(liveRecipes, item.recipe.name) {
-                if canEdit(existing) { save(applyRecipe(existing, item.recipe)); updated += 1 } else { skipped += 1 }
-            } else {
-                save(item.recipe)
-                added += 1
-            }
-        }
-        return (added, updated, skipped)
     }
 
     // MARK: - changes arriving from iCloud (not re-sent)

@@ -76,7 +76,7 @@ final class MergeAndImportTests: XCTestCase {
         XCTAssertEqual(state.recipes[0].stars, 5)
         XCTAssertEqual(state.events.map(\.id), ["e1", "e2"])
         XCTAssertEqual(summary.guests, MergeCounts(updated: 1))
-        XCTAssertEqual(summary.recipes, MergeCounts())
+        XCTAssertEqual(summary.recipes, MergeCounts(skipped: 1), "the copy here is newer")
         XCTAssertEqual(summary.events, MergeCounts(added: 1))
     }
 
@@ -146,9 +146,9 @@ final class MergeAndImportTests: XCTestCase {
     // MARK: backups
 
     func testReadBackupRejectsJunkAndFillsDefaults() throws {
-        XCTAssertThrowsError(try readBackup(Data("{}".utf8))) { XCTAssertEqual($0 as? BackupError, .missing("guests")) }
+        XCTAssertThrowsError(try readBackup(Data(#"{"guests":"Jane"}"#.utf8))) { XCTAssertEqual($0 as? BackupError, .unreadable("guests")) }
         XCTAssertThrowsError(try readBackup(Data(#"{"guests":[{}],"dishes":[],"events":[]}"#.utf8))) { XCTAssertEqual($0 as? BackupError, .noId("guests")) }
-        XCTAssertThrowsError(try readBackup(Data("not json".utf8))) { XCTAssertEqual($0 as? BackupError, .notABackup) }
+        XCTAssertThrowsError(try readBackup(Data("not json".utf8))) { XCTAssertEqual($0 as? BackupError, .notOurs) }
         let v = try readBackup(Data(#"{"guests":[{"id":"x","name":"X"}],"dishes":[],"events":[{"id":"e","date":"2024-01-01"}]}"#.utf8))
         XCTAssertEqual(v.guests[0].allergies, [])
         XCTAssertEqual(v.guests[0].favorites, [])
@@ -190,16 +190,6 @@ final class MergeAndImportTests: XCTestCase {
     func testOldCourseRenamed() {
         XCTAssertEqual(Recipe(name: "Aioli", course: "Other").normalized().course, "Sauces & Dressings")
         XCTAssertEqual(courseForHeading("Sauces"), "Sauces & Dressings")
-    }
-
-    func testPlanRecipeImport() throws {
-        let s = DinnerState(recipes: [Recipe(id: "a", name: "Sweet & Sour Pork", course: "Main")])
-        let plan = try planRecipeImport(s, Data(#"{"recipes":[{"name":"sweet & sour pork","stars":4.5},{"name":"Pavlova","id":"keep-me-not"}]}"#.utf8))
-        XCTAssertEqual(plan[0].existing?.id, "a")
-        XCTAssertNil(plan[1].existing)
-        XCTAssertNotEqual(plan[1].recipe.id, "keep-me-not")
-        XCTAssertThrowsError(try planRecipeImport(s, Data(#"{"recipes":[]}"#.utf8))) { XCTAssertEqual($0 as? BackupError, .noRecipes) }
-        XCTAssertThrowsError(try planRecipeImport(s, Data(#"[{"stars":3}]"#.utf8))) { XCTAssertEqual($0 as? BackupError, .recipeWithoutName) }
     }
 
     func testApplyRecipeKeepsWhatTheCardLacks() {

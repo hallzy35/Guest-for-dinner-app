@@ -86,7 +86,7 @@ struct HelpTopic: Identifiable, Hashable {
                     "One dish: Recipes › ＋ › One recipe, then fill in the card.",
                     "Scan a page: Recipes › ＋ › Scan a page. Photograph a cookbook page or a handwritten card; the app reads it on your phone and you check it before saving.",
                     "A list of titles: Recipes › ＋ › Many at once. Paste or scan a contents page, check the list, then add them.",
-                    "A recipe file: Recipes › ＋ › Recipe file. You see the list first; recipes you already have are marked as updates.",
+                    "A recipe or backup file: Recipes › ＋ › Recipe file, or Settings › Import a backup. Both take the same files. You see the list first, and anything that won’t be loaded says why.",
                   ]),
         HelpTopic(id: "guests", title: "Guests", symbol: "person.2",
                   why: "Everything you know about each guest, in one place.",

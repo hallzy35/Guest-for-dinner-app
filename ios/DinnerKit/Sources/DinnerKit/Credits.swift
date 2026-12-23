@@ -19,13 +19,13 @@ extension Recipe {
 }
 
 /// Compares names ignoring case, accents and punctuation. A name with no Latin letters is compared as written.
-func creditKey(_ name: String) -> String {
+func nameKey(_ name: String) -> String {
     let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
     let key = norm(trimmed)
     return key.isEmpty ? trimmed : key
 }
 
-public func sameCredit(_ a: String, _ b: String) -> Bool { creditKey(a) == creditKey(b) }
+public func sameCredit(_ a: String, _ b: String) -> Bool { nameKey(a) == nameKey(b) }
 
 /// One entry in the "Added by" filter.
 public struct RecipeContributor: Equatable, Sendable, Identifiable {
@@ -41,7 +41,7 @@ public func contributors(_ recipes: [Recipe]) -> [RecipeContributor] {
     var names: [String: String] = [:]
     var counts: [String: Int] = [:]
     for r in recipes {
-        let key = creditKey(r.credit)
+        let key = nameKey(r.credit)
         if names[key] == nil { names[key] = r.credit }
         counts[key, default: 0] += 1
     }

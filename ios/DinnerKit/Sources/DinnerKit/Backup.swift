@@ -1,19 +1,22 @@
 import Foundation
 
 public enum BackupError: Error, LocalizedError, Equatable {
-    case notABackup
-    case missing(String)
+    case notOurs
+    case unreadable(String)
     case noId(String)
-    case noRecipes
+    case nothingInside
+    case creditsForMissingRecipes
     case recipeWithoutName
 
     public var errorDescription: String? {
         switch self {
-        case .notABackup: return "This isn’t a Done Like Dinner backup file."
-        case .missing(let k): return "The backup is missing “\(k)”."
-        case .noId(let k): return "A record in “\(k)” has no id."
-        case .noRecipes: return "No recipes found in this file."
-        case .recipeWithoutName: return "A recipe in this file has no name."
+        case .notOurs: return "This isn’t a Done Like Dinner recipe or backup file. Nothing was imported."
+        case .unreadable(let k): return "The “\(k)” part of this file can’t be read. Nothing was imported."
+        case .noId(let k): return "A record in “\(k)” has no id. Nothing was imported."
+        case .nothingInside: return "There are no recipes, guests or dinners in this file. Nothing was imported."
+        case .creditsForMissingRecipes:
+            return "This file only says who added certain recipes, and none of those recipes are in the app. Nothing was imported."
+        case .recipeWithoutName: return "A recipe in this file has no name. Nothing was imported."
         }
     }
 }
@@ -35,21 +38,35 @@ private struct BackupRead: Decodable {
     var events: [DinnerEvent]
 }
 
-/// Reads a backup from the web app or this app. Throws on anything unusable; fills in missing fields.
+/// Reads the backup part of a file from the web app or this app. A list that isn't there counts as empty;
+/// throws on one that can't be used, and fills in missing fields.
 public func readBackup(_ data: Data) throws -> DinnerState {
-    guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { throw BackupError.notABackup }
+    guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { throw BackupError.notOurs }
+    return try readBackup(root)
+}
+
+func readBackup(_ root: [String: Any]) throws -> DinnerState {
+    var lists: [String: Any] = [:]
     for key in ["guests", "dishes", "events"] {
-        guard let list = root[key] as? [Any] else { throw BackupError.missing(key) }
+        let list = try listIn(root, key)
         for r in list {
             guard let r = r as? [String: Any], r["id"] is String else { throw BackupError.noId(key) }
         }
+        lists[key] = list
     }
-    let file = try JSONDecoder().decode(BackupRead.self, from: data)
+    let file = try JSONDecoder().decode(BackupRead.self, from: JSONSerialization.data(withJSONObject: lists))
     let deleted = (root["deleted"] as? [Any] ?? []).compactMap { item -> Tombstone? in
         guard let t = item as? [String: Any], let id = t["id"] as? String, let at = t["deletedAt"] as? String, !at.isEmpty else { return nil }
         return Tombstone(id: id, store: t["store"] as? String ?? "", deletedAt: at)
     }
     return DinnerState(guests: file.guests, recipes: file.dishes, events: file.events, deleted: deleted)
+}
+
+/// A named list in a file: empty when it isn't there, an error when it's something other than a list.
+func listIn(_ root: [String: Any], _ key: String) throws -> [Any] {
+    guard let value = root[key], !(value is NSNull) else { return [] }
+    guard let list = value as? [Any] else { throw BackupError.unreadable(key) }
+    return list
 }
 
 /// Writes a backup the web app can read too. Recipes go under "dishes", as the web app names them.
@@ -59,32 +76,6 @@ public func writeBackup(_ state: DinnerState, now: Date = Date()) throws -> Data
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
     return try encoder.encode(file)
-}
-
-// MARK: - recipe files (made from scanned recipe pages)
-
-public struct RecipeImportItem: Equatable, Sendable, Identifiable {
-    public let recipe: Recipe
-    /// The recipe already in the app with the same name, which this one updates.
-    public let existing: Recipe?
-    public var id: String { recipe.id }
-}
-
-/// Reads a recipe file — a list of recipes, or { "recipes": [...] } — and works out for each one
-/// whether it is new or updates a recipe already in the app (matched by name).
-public func planRecipeImport(_ state: DinnerState, _ data: Data) throws -> [RecipeImportItem] {
-    let root = try? JSONSerialization.jsonObject(with: data)
-    let listObject: Any? = (root as? [Any]) ?? (root as? [String: Any])?["recipes"]
-    guard let list = listObject as? [Any], !list.isEmpty else { throw BackupError.noRecipes }
-    let live = state.recipes.filter { !$0.archived }
-    return try list.map { raw in
-        guard var dict = raw as? [String: Any] else { throw BackupError.recipeWithoutName }
-        dict.removeValue(forKey: "id") // always a new id; matching is by name
-        let json = try JSONSerialization.data(withJSONObject: dict)
-        let recipe = try JSONDecoder().decode(Recipe.self, from: json)
-        if recipe.name.isEmpty { throw BackupError.recipeWithoutName }
-        return RecipeImportItem(recipe: recipe, existing: findByName(live, recipe.name))
-    }
 }
 
 /// Applies an imported recipe card onto an existing recipe: card fields win where the card has a value,

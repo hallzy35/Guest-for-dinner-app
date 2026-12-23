@@ -122,7 +122,7 @@ branch is merged into `main`. App Store Connect asks for the privacy policy URL 
 
 The web app keeps working and doesn’t sync. To bring everything across: web app › Settings › Save backup
 file, then iPhone app › Settings › Import a backup. You see what will change first. Recipes come across
-as yours, so the rest of the family sees them too.
+as yours, so the rest of the family sees them too. Recipes › ＋ › Recipe file takes the same files.
 
 ## How things work, for whoever maintains it
 
@@ -135,7 +135,11 @@ as yours, so the rest of the family sees them too.
   `archived = 1` so other phones learn about it (public databases have no change feed for deletions).
 - **Who a recipe came from** is `authorName`, shown as “Added by” and used by the filter. It’s a credit, not
   a permission: `authorID` (the iCloud creator) decides who can edit. Editing keeps the credit. To credit a set
-  of recipes someone else collected, import a backup file with empty `guests`, `dishes` and `events` and
+  of recipes someone else collected, import a file with
   `"credits": [{ "name": "Joan", "recipeIds": ["…"] }]`; nothing but the name changes.
+- **Importing** goes through `planImport` in `DinnerKit/Import.swift` from both screens. A file can hold a backup
+  (`guests`, `dishes`, `events`, `deleted`; any can be missing), recipe cards (`recipes`, or just a list) and
+  `credits`. Dishes follow the backup rules; cards have no save time, so they’re matched by name and win. The
+  preview lists every recipe in the file, with a reason for any that won’t be loaded.
 - **Widget and Siri** read files in the App Group folder; the app rewrites the widget snapshot after every change.
 - **Screenshots and UI tests** launch with `-demo`, which loads sample data and turns iCloud off.

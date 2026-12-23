@@ -1,6 +1,6 @@
 Welcome to the test build of Done Like Dinner for iPhone and iPad.
 
-New in this build: Recipes › Filters › Added by shows the recipes from one person.
+New in this build: recipe and backup files load from either place, Recipes › ＋ › Recipe file or Settings › Import a backup. You see every recipe in the file before anything changes.
 
 Please try:
 • Plan a dinner: add guests and dishes, and check the allergy warnings.

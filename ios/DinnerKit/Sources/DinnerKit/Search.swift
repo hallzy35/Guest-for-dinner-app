@@ -28,6 +28,11 @@ public func findByName<T: Named>(_ list: [T], _ name: String) -> T? {
     return list.first { norm($0.name) == n }
 }
 
+/// Recipes in the book by name, for matching many at once. Leaves out removed ones; the first of a name wins.
+func recipesByName(_ recipes: [Recipe]) -> [String: Recipe] {
+    Dictionary(recipes.filter { !$0.archived && !$0.name.isEmpty }.map { (nameKey($0.name), $0) }, uniquingKeysWith: { a, _ in a })
+}
+
 public struct SearchResults: Equatable, Sendable {
     public var guests: [Guest] = []
     public var recipes: [Recipe] = []
