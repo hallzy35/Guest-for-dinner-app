@@ -187,6 +187,8 @@ public func mergeBackup(local: DinnerState, incoming: DinnerState) -> (state: Di
     let theirDishes = incoming.recipes.map { d -> Recipe in
         var d = d
         d.id = did(d.id)
+        // Files from the web app don't say who a recipe came from, so keep what's recorded here.
+        if d.credit.isEmpty, let known = local.recipe(d.id)?.credit, !known.isEmpty { d.authorName = known }
         return d
     }
     let theirEvents = incoming.events.map { e -> DinnerEvent in

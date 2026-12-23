@@ -75,6 +75,27 @@ final class ScreenshotTests: XCTestCase {
         snap("07-home-dark")
     }
 
+    func testFilteringByWhoAddedARecipe() {
+        launch()
+        tapTab("Recipes")
+        XCTAssertTrue(app.staticTexts["12 recipes"].waitForExistence(timeout: 5))
+        let filters = app.buttons["Filters"]
+        if !filters.waitForExistence(timeout: 2) { app.navigationBars.buttons["More"].firstMatch.tap() }
+        XCTAssertTrue(filters.waitForExistence(timeout: 5))
+        filters.tap()
+        let addedBy = app.descendants(matching: .any)["filters.addedBy"].firstMatch
+        XCTAssertTrue(addedBy.waitForExistence(timeout: 5))
+        addedBy.tap()
+        let joan = app.buttons["Joan (3)"]
+        XCTAssertTrue(joan.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Ian (9)"].exists)
+        snap("08-added-by")
+        joan.tap()
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["3 recipes"].waitForExistence(timeout: 5))
+        snap("09-added-by-joan")
+    }
+
     func testPlanningANewDinner() {
         launch()
         tapTab("Dinners")

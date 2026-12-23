@@ -55,10 +55,39 @@ final class DinnerStore {
         return author == profile.userRecordName || author == Profile.currentUserMarker || !AppConfig.cloudKitEnabled
     }
 
+    /// Recipes this person put in the book, whoever they're credited to.
+    private func isMine(_ recipe: Recipe) -> Bool {
+        guard let author = recipe.authorID else { return true }
+        return author == profile.userRecordName || author == Profile.currentUserMarker
+    }
+
     func authorLabel(_ recipe: Recipe) -> String {
-        if recipe.authorID == nil || canEdit(recipe) { return "Added by you" }
-        if let name = recipe.authorName, !name.isEmpty { return "Added by \(name)" }
-        return "Added by a family member"
+        let credit = recipe.credit
+        if isMine(recipe) && (credit.isEmpty || sameCredit(credit, profile.authorName)) { return "Added by you" }
+        return credit.isEmpty ? "Added by a family member" : "Added by \(credit)"
+    }
+
+    /// Puts this person's current name on their own recipes that have none, or have the name they used before,
+    /// so the "Added by" filter lists them once. Recipes credited to someone else are left alone.
+    ///
+    /// Fetches the family's recipes first and does nothing if that fails: saving sends the whole recipe, so
+    /// working from an out-of-date copy could undo a change made on another device.
+    func updateMyCredits() async {
+        if let recipeSync, await !recipeSync.refresh() { return }
+        let name = profile.authorName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        let changed = recredit(state.recipes.filter(isMine), from: profile.creditedName ?? "", to: name)
+        if profile.creditedName != name {
+            profile.creditedName = name
+            profile.save()
+        }
+        guard !changed.isEmpty else { return }
+        for r in changed {
+            upsertQuiet(&state.recipes, r)
+            pendingRecipes.insert(r.id)
+        }
+        saveRecipes()
+        recipeSync?.pushSoon()
     }
 
     // MARK: - guests
@@ -139,7 +168,7 @@ final class DinnerStore {
         var r = recipe.normalized()
         r.updatedAt = isoTimestamp()
         if r.authorID == nil, let me = profile.userRecordName { r.authorID = me }
-        r.authorName = profile.authorName.isEmpty ? r.authorName : profile.authorName
+        r = r.credited(replacing: state.recipe(r.id), savedBy: profile.authorName)
         upsert(&state.recipes, r)
         pendingRecipes.insert(r.id)
         saveRecipes()
@@ -198,7 +227,12 @@ final class DinnerStore {
     /// What importing this backup would change, before anything is saved.
     func previewImport(_ data: Data) throws -> (state: DinnerState, summary: MergeSummary) {
         let incoming = try readBackup(data)
-        return mergeBackup(local: state, incoming: incoming)
+        var (merged, summary) = mergeBackup(local: state, incoming: incoming)
+        let unchanged = Set(merged.recipes.filter { $0 == state.recipe($0.id) }.map(\.id))
+        // Count a recipe once: ones the merge already added or updated are in the summary.
+        let credited = applyCredits(&merged.recipes, readCredits(data)).intersection(unchanged)
+        summary.recipes.updated += credited.filter { id in state.recipe(id).map(canEdit) ?? false }.count
+        return (merged, summary)
     }
 
     /// Applies a merged backup. Recipes someone else wrote are never overwritten.
@@ -212,7 +246,7 @@ final class DinnerStore {
             if let existing = before.recipe(r.id), !canEdit(existing) { continue }
             var r = r
             if r.authorID == nil { r.authorID = profile.userRecordName }
-            if r.authorName == nil { r.authorName = profile.authorName }
+            r = r.credited(replacing: before.recipe(r.id), savedBy: profile.authorName)
             upsertQuiet(&state.recipes, r)
             pendingRecipes.insert(r.id)
         }
@@ -415,6 +449,8 @@ struct Profile: Codable, Equatable {
     static let currentUserMarker = "__defaultOwner__"
 
     var authorName: String = ""
+    /// The name last put on this person's recipes, so a change of name can be carried over to them.
+    var creditedName: String?
     var hasOnboarded: Bool = false
     /// This person's iCloud user record name, which identifies them as a recipe's author.
     var userRecordName: String?

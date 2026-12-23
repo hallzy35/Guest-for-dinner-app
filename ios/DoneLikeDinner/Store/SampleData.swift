@@ -82,6 +82,7 @@ enum SampleData {
             DinnerEvent(id: "past3", date: d(-140), title: "Neighbours over", guestIds: ["james", "tom"],
                         dishes: [MenuEntry(dishId: "salad", reception: .ok), MenuEntry(dishId: "lamb", reception: .hit)]),
         ]
-        return DinnerState(guests: guests, recipes: recipes, events: events)
+        let credited = recipes.map { $0.credited(replacing: nil, savedBy: "Ian") }
+        return DinnerState(guests: guests, recipes: credited, events: events)
     }
 }

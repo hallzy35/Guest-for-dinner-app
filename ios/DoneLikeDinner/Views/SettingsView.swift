@@ -16,6 +16,7 @@ struct SettingsView: View {
             Section {
                 TextField("First name", text: $store.profile.authorName)
                     .textContentType(.givenName)
+                    .onSubmit { Task { await store.updateMyCredits() } }
                     .onChange(of: store.profile.authorName) { _, _ in store.profile.save() }
             } header: { Text("Your name") } footer: {
                 Text("Shown on the recipes you add, so the family knows whose they are.")
@@ -79,6 +80,7 @@ struct SettingsView: View {
         .scrollContentBackground(.hidden)
         .birchBackground()
         .navigationTitle("Settings")
+        .onDisappear { Task { await store.updateMyCredits() } }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             do {
                 let url = try result.get()

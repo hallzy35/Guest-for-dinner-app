@@ -1,4 +1,6 @@
-Welcome to the first test build of Done Like Dinner for iPhone and iPad.
+Welcome to the test build of Done Like Dinner for iPhone and iPad.
+
+New in this build: Recipes › Filters › Added by shows the recipes from one person.
 
 Please try:
 • Plan a dinner: add guests and dishes, and check the allergy warnings.

@@ -37,9 +37,11 @@ final class RecipeSync {
         }
     }
 
-    /// Fetches recipes changed since the last fetch (all of them the first time).
-    func refresh() async {
-        guard let store, !refreshing else { return }
+    /// Fetches recipes changed since the last fetch (all of them the first time). Returns whether it finished,
+    /// so callers know they're looking at the latest copies.
+    @discardableResult
+    func refresh() async -> Bool {
+        guard let store, !refreshing else { return false }
         refreshing = true
         defer { refreshing = false }
         let started = Date()
@@ -59,12 +61,15 @@ final class RecipeSync {
                 (results, cursor) = try await database.records(continuingMatchFrom: next, resultsLimit: CKQueryOperation.maximumResults)
             }
             store.applyRemote(recipes: fetched, fetchedAt: started)
+            return true
         } catch let error as CKError where error.code == .unknownItem {
             // No recipe has ever been saved, so the record type doesn't exist yet in this environment.
             store.applyRemote(recipes: [], fetchedAt: started)
+            return true
         } catch {
             log.error("recipe refresh failed: \(error.localizedDescription)")
             store.sync.lastError = PrivateSync.describe(error)
+            return false
         }
     }
 

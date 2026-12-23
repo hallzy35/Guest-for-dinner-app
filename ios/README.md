@@ -133,5 +133,9 @@ as yours, so the rest of the family sees them too.
 - **Shared recipes** are `Recipe` records in the public database. The schema grants create to any iCloud
   user and write only to the creator, so iCloud itself enforces “only the author can edit”. Removal sets
   `archived = 1` so other phones learn about it (public databases have no change feed for deletions).
+- **Who a recipe came from** is `authorName`, shown as “Added by” and used by the filter. It’s a credit, not
+  a permission: `authorID` (the iCloud creator) decides who can edit. Editing keeps the credit. To credit a set
+  of recipes someone else collected, import a backup file with empty `guests`, `dishes` and `events` and
+  `"credits": [{ "name": "Joan", "recipeIds": ["…"] }]`; nothing but the name changes.
 - **Widget and Siri** read files in the App Group folder; the app rewrites the widget snapshot after every change.
 - **Screenshots and UI tests** launch with `-demo`, which loads sample data and turns iCloud off.

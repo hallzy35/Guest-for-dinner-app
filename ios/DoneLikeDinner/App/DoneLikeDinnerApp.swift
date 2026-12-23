@@ -72,12 +72,12 @@ final class CloudCoordinator {
 
     func start() async {
         await checkAccount()
-        await recipeSync.refresh()
+        await store.updateMyCredits() // fetches the family's recipes first
         await recipeSync.push()
     }
 
     func refresh() async {
-        await recipeSync.refresh()
+        await store.updateMyCredits()
         await recipeSync.push()
         await privateSync?.syncNow()
     }

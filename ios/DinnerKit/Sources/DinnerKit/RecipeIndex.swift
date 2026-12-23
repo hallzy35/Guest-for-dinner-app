@@ -35,9 +35,11 @@ public struct DishFilters: Equatable, Codable, Sendable {
     public var complexity: Int = 0
     public var minStars: Double = 0
     public var maxMinutes: Int = 0
+    /// The name a recipe is credited to; "" means recipes with no name, nil means anyone.
+    public var addedBy: String?
 
     public init(q: String = "", category: String = "", course: String = "", cuisine: String = "", style: Int = 0,
-                complexity: Int = 0, minStars: Double = 0, maxMinutes: Int = 0) {
+                complexity: Int = 0, minStars: Double = 0, maxMinutes: Int = 0, addedBy: String? = nil) {
         self.q = q
         self.category = category
         self.course = course
@@ -46,11 +48,12 @@ public struct DishFilters: Equatable, Codable, Sendable {
         self.complexity = complexity
         self.minStars = minStars
         self.maxMinutes = maxMinutes
+        self.addedBy = addedBy
     }
 
     /// Filters other than the search text.
     public var activeCount: Int {
-        [!category.isEmpty, !course.isEmpty, !cuisine.isEmpty, style != 0, complexity != 0, minStars != 0, maxMinutes != 0].filter { $0 }.count
+        [!category.isEmpty, !course.isEmpty, !cuisine.isEmpty, style != 0, complexity != 0, minStars != 0, maxMinutes != 0, addedBy != nil].filter { $0 }.count
     }
 
     public func cleared() -> DishFilters { DishFilters(q: q) }
@@ -77,11 +80,13 @@ private func byName(_ a: Recipe, _ b: Recipe) -> Int {
 
 public func filterDishes(_ dishes: [Recipe], _ f: DishFilters = DishFilters()) -> [Recipe] {
     let q = norm(f.q)
+    let addedBy = f.addedBy.map(creditKey)
     return dishes.filter { d in
         if !q.isEmpty && !norm(([d.name, d.mainIngredient, d.cuisine, d.source, d.course] + d.ingredients).joined(separator: " ")).contains(q) { return false }
         if !f.category.isEmpty && d.category != f.category { return false }
         if !f.course.isEmpty && d.course != f.course { return false }
         if !f.cuisine.isEmpty && d.cuisine != f.cuisine { return false }
+        if let addedBy, creditKey(d.credit) != addedBy { return false }
         if f.style != 0 && d.style != f.style { return false }
         if f.complexity != 0 && d.complexity != f.complexity { return false }
         if f.minStars != 0 && d.stars < f.minStars { return false }

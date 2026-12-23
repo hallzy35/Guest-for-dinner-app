@@ -113,6 +113,7 @@ public struct Recipe: DinnerRecord, Named, Hashable {
 
     // Shared-recipe fields (not in the web app). The author is the only person who can change it.
     public var authorID: String?
+    /// Who the recipe came from, shown as "Added by". Not always the author: see Credits.swift.
     public var authorName: String?
     /// Removed by its author. Kept so past dinners still show the dish's name.
     public var archived: Bool

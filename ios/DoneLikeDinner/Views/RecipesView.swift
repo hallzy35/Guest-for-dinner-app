@@ -298,9 +298,17 @@ struct FiltersSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let people = contributors(recipes)
         let cuisines = Array(Set(recipes.map(\.cuisine).filter { !$0.isEmpty })).sorted(by: nameLess)
         NavigationStack {
             Form {
+                Picker("Added by", selection: $settings.filters.addedBy) {
+                    Text("Anyone").tag(String?.none)
+                    ForEach(people) { p in
+                        Text("\(p.name.ifEmpty("No name given")) (\(p.count))").tag(String?.some(p.name))
+                    }
+                }
+                .accessibilityIdentifier("filters.addedBy")
                 Picker("Category", selection: $settings.filters.category) {
                     Text("Any").tag("")
                     ForEach(categories, id: \.self) { Text($0).tag($0) }
@@ -336,7 +344,8 @@ struct FiltersSheet: View {
                 Section {
                     Button("Clear filters") { settings.filters = settings.filters.cleared() }
                 } footer: {
-                    Text("Time limits include recipes with no time listed.")
+                    Text("Time limits include recipes with no time listed."
+                         + (people.contains { $0.name.isEmpty } ? " Recipes with no name were added before that person filled in their name in Settings." : ""))
                 }
             }
             .navigationTitle("Filters")

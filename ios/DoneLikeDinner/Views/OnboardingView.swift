@@ -45,6 +45,7 @@ struct OnboardingView: View {
             store.profile.authorName = name.trimmingCharacters(in: .whitespaces)
             store.profile.hasOnboarded = true
             store.profile.save()
+            Task { await store.updateMyCredits() }
         }
     }
 

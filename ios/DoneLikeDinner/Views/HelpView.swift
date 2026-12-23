@@ -75,7 +75,7 @@ struct HelpTopic: Identifiable, Hashable {
                   why: "The Recipes tab works like the index at the back of a cookbook.",
                   steps: [
                     "Pick how to browse: By category, By style, Best rated, Under 30 minutes or A–Z. Search by name, ingredient or source.",
-                    "Filters narrows by category, course, style, complexity, stars or total time.",
+                    "Filters narrows by who added the recipe, category, course, style, complexity, stars or total time.",
                     "Switch between Cards and Index. In the Index, tap a column heading to sort by it; tap again to reverse.",
                     "Open a recipe to see the full card. Edit to change it, Done when finished.",
                   ],
