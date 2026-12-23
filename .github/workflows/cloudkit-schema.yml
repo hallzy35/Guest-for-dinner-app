@@ -25,7 +25,7 @@ jobs:
             echo "::error::Set CLOUDKIT_MANAGEMENT_TOKEN, APP_BUNDLE_ID and APPLE_TEAM_ID first. See ios/README.md, step 5."
             exit 1
           fi
-          xcrun cktool save-token --type management "$CLOUDKIT_MANAGEMENT_TOKEN"
+          # cktool reads the token from the CLOUDKIT_MANAGEMENT_TOKEN environment variable, so nothing is saved to the keychain.
           container="iCloud.$APP_BUNDLE_ID"
           xcrun cktool validate-schema --team-id "$APPLE_TEAM_ID" --container-id "$container" --environment development --file ios/CloudKit/schema.ckdb
           xcrun cktool import-schema --team-id "$APPLE_TEAM_ID" --container-id "$container" --environment development --file ios/CloudKit/schema.ckdb
