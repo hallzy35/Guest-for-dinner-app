@@ -3,15 +3,26 @@
 # Needs these environment variables (GitHub secrets/variables, never committed):
 #   APP_BUNDLE_ID, APPLE_TEAM_ID          which app and which developer team
 #   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 an App Store Connect API key with the Admin role
-#                                         (Admin lets Xcode create the signing certificate and profiles itself)
+#                                         (Admin lets the lane create and revoke the signing certificate and profiles)
 #   TESTFLIGHT_GROUPS (optional)          comma-separated external tester groups to send the build to
+#
+# Signing: GitHub gives every run a fresh Mac, so a certificate's private key never survives to the next
+# run. Instead of Xcode's automatic signing (which leaves an Apple Development certificate behind that the
+# next runner can't use), each run makes its own Apple Distribution certificate and App Store profiles
+# through the API key, signs with them, and revokes the certificate at the end. Builds already uploaded
+# to TestFlight stay valid after the certificate is revoked.
 default_platform(:ios)
 
 platform :ios do
   desc "Build and upload to TestFlight"
   lane :beta do
-    key_path = File.expand_path("../build/AuthKey.p8", __dir__)
-    FileUtils.mkdir_p(File.dirname(key_path))
+    bundle_id = ENV.fetch("APP_BUNDLE_ID")
+    widget_id = "#{bundle_id}.widgets"
+    team_id = ENV.fetch("APPLE_TEAM_ID")
+    signing_dir = File.expand_path("../build/signing", __dir__)
+    FileUtils.mkdir_p(signing_dir)
+
+    key_path = File.join(signing_dir, "AuthKey.p8")
     File.write(key_path, ENV.fetch("ASC_KEY_P8"))
 
     api_key = app_store_connect_api_key(
@@ -22,28 +33,67 @@ platform :ios do
     )
 
     # Every upload needs a new build number: one more than the newest on TestFlight.
-    latest = latest_testflight_build_number(api_key: api_key, app_identifier: ENV.fetch("APP_BUNDLE_ID"), initial_build_number: 0)
+    latest = latest_testflight_build_number(api_key: api_key, app_identifier: bundle_id, initial_build_number: 0)
     build = latest + 1
     UI.message("Build number #{build}")
 
-    auth = "-allowProvisioningUpdates -authenticationKeyPath #{key_path} " \
-           "-authenticationKeyID #{ENV.fetch('ASC_KEY_ID')} -authenticationKeyIssuerID #{ENV.fetch('ASC_ISSUER_ID')}"
-    settings = "APP_BUNDLE_ID=#{ENV.fetch('APP_BUNDLE_ID')} DEVELOPMENT_TEAM=#{ENV.fetch('APPLE_TEAM_ID')} " \
-               "CURRENT_PROJECT_VERSION=#{build} CODE_SIGN_STYLE=Automatic"
+    # A temporary keychain for this run's certificate (fastlane_tmp_keychain, empty password).
+    setup_ci(force: true)
+    keychain_path = File.expand_path("~/Library/Keychains/fastlane_tmp_keychain-db")
+
+    get_certificates(
+      api_key: api_key,
+      development: false,
+      force: true,
+      output_path: signing_dir,
+      keychain_path: keychain_path,
+      keychain_password: ""
+    )
+    cert_id = lane_context[SharedValues::CERT_CERTIFICATE_ID]
+
+    profile_names = {}
+    { bundle_id => "DoneLikeDinner", widget_id => "DinnerWidgets" }.each do |identifier, target|
+      name = "#{identifier} AppStore CI"
+      # Profiles from earlier runs point at revoked certificates; clear them so the name stays free.
+      Spaceship::ConnectAPI::Profile.all(filter: { name: name }).select { |p| p.name == name }.each(&:delete!)
+      get_provisioning_profile(
+        api_key: api_key,
+        app_identifier: identifier,
+        provisioning_name: name,
+        cert_id: cert_id,
+        force: true,
+        output_path: signing_dir
+      )
+      profile_names[identifier] = lane_context[SharedValues::SIGH_NAME]
+      update_code_signing_settings(
+        path: "DoneLikeDinner.xcodeproj",
+        use_automatic_signing: false,
+        targets: [target],
+        build_configurations: ["Release"],
+        team_id: team_id,
+        code_sign_identity: "Apple Distribution",
+        profile_name: profile_names[identifier]
+      )
+    end
+
+    settings = "APP_BUNDLE_ID=#{bundle_id} DEVELOPMENT_TEAM=#{team_id} " \
+               "CURRENT_PROJECT_VERSION=#{build} DLD_APS_ENVIRONMENT=production"
 
     build_app(
       project: "DoneLikeDinner.xcodeproj",
       scheme: "DoneLikeDinner",
       configuration: "Release",
-      export_method: "app-store",
+      export_method: "app-store-connect",
       output_directory: "build",
       output_name: "DoneLikeDinner.ipa",
       clean: true,
-      xcargs: "#{auth} #{settings}",
+      xcargs: settings,
       export_options: {
         method: "app-store-connect",
-        signingStyle: "automatic",
-        teamID: ENV.fetch("APPLE_TEAM_ID"),
+        signingStyle: "manual",
+        signingCertificate: "Apple Distribution",
+        teamID: team_id,
+        provisioningProfiles: profile_names,
         iCloudContainerEnvironment: "Production",
         manageAppVersionAndBuildNumber: false
       }
@@ -60,6 +110,14 @@ platform :ios do
       skip_waiting_for_build_processing: groups.empty?
     )
   ensure
-    File.delete(key_path) if key_path && File.exist?(key_path)
+    if cert_id
+      begin
+        Spaceship::ConnectAPI::Certificate.get(certificate_id: cert_id).delete!
+        UI.message("Revoked this run's distribution certificate")
+      rescue => e
+        UI.important("Couldn't revoke certificate #{cert_id}: #{e.message}. Revoke it in Certificates, Identifiers & Profiles.")
+      end
+    end
+    FileUtils.rm_rf(signing_dir) if signing_dir
   end
 end

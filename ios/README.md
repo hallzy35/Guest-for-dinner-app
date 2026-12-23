@@ -74,7 +74,7 @@ In GitHub › Settings › Secrets and variables › Actions:
 | Variable | `APP_BUNDLE_ID` | your bundle ID from step 2 |
 | Variable (optional) | `TESTFLIGHT_GROUPS` | an external tester group name, to send builds to it automatically |
 
-There are no certificates or `.p12` files to make: signing is cloud-managed by Apple.
+There are no certificates or `.p12` files to make: each upload creates its own App Store signing certificate and profiles through the key, and revokes the certificate when it finishes.
 
 ### 5. Set up the iCloud database
 TestFlight builds use iCloud’s **Production** environment. It starts empty and must be given the schema

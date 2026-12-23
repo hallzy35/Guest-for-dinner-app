@@ -13,3 +13,7 @@ CURRENT_PROJECT_VERSION = 1
 
 // NO for unsigned simulator builds (CI, screenshots): CloudKit needs a signed build with the iCloud entitlement.
 DLD_CLOUDKIT = YES
+
+// Push environment in the app's entitlements. TestFlight/App Store builds set production (fastlane beta);
+// development is right for everything else.
+DLD_APS_ENVIRONMENT = development

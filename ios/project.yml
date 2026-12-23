@@ -37,7 +37,7 @@ targets:
         com.apple.developer.icloud-container-identifiers: ["iCloud.$(APP_BUNDLE_ID)"]
         com.apple.developer.icloud-services: [CloudKit]
         com.apple.security.application-groups: ["group.$(APP_BUNDLE_ID)"]
-        aps-environment: development
+        aps-environment: $(DLD_APS_ENVIRONMENT)
     info:
       path: DoneLikeDinner/Info.plist
       properties:
