@@ -26,8 +26,12 @@ jobs:
 
   app:
     name: Build, UI tests and screenshots
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [iphone, ipad, release]
     defaults:
       run:
         working-directory: ios
@@ -41,9 +45,11 @@ jobs:
           xcodegen generate
           mkdir -p build/screenshots
       - name: DinnerKit tests (iOS simulator)
+        if: matrix.part == 'release'
         working-directory: ios/DinnerKit
         run: xcodebuild test -scheme DinnerKit -destination "id=$IPHONE_SIM" -quiet
       - name: Build and test on iPhone
+        if: matrix.part == 'iphone'
         run: |
           set -o pipefail
           export TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/screenshots"
@@ -51,6 +57,7 @@ jobs:
             -destination "id=$IPHONE_SIM" -resultBundlePath build/iphone.xcresult -retry-tests-on-failure -test-iterations 3 \
             CODE_SIGNING_ALLOWED=NO DLD_CLOUDKIT=NO 2>&1 | tee build/iphone.log | { grep -E "error:|Test Case|\*\*" || true; }
       - name: Test on iPad
+        if: matrix.part == 'ipad'
         run: |
           set -o pipefail
           export TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/screenshots"
@@ -58,6 +65,7 @@ jobs:
             -destination "id=$IPAD_SIM" -resultBundlePath build/ipad.xcresult -retry-tests-on-failure -test-iterations 3 \
             CODE_SIGNING_ALLOWED=NO DLD_CLOUDKIT=NO 2>&1 | tee build/ipad.log | { grep -E "error:|Test Case|\*\*" || true; }
       - name: Release build for devices (unsigned)
+        if: matrix.part == 'release'
         run: |
           set -o pipefail
           xcodebuild build -project DoneLikeDinner.xcodeproj -scheme DoneLikeDinner -configuration Release \
@@ -77,12 +85,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.part }}
           path: ios/build/screenshots
           if-no-files-found: warn
       - name: Save logs
         if: failure()
         uses: actions/upload-artifact@v5
         with:
-          name: logs
+          name: logs-${{ matrix.part }}
           path: ios/build/*.log
