@@ -1,0 +1,12 @@
+Welcome to the first test build of Done Like Dinner for iPhone and iPad.
+
+Please try:
+• Plan a dinner: add guests and dishes, and check the allergy warnings.
+• Add a recipe your family would like, or scan one from a cookbook.
+• Open the Recipes tab on another family member's phone and check your recipe appears.
+• Add the Home Screen widget, and ask Siri "Who's coming to dinner in Done Like Dinner?"
+• Share a menu card in the family chat.
+
+Coming from the web version? Settings › Import a backup.
+
+Anything odd or confusing? Take a screenshot and send it with TestFlight's Send Beta Feedback.

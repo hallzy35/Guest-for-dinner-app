@@ -1,0 +1,91 @@
+DEFINE SCHEMA
+
+    RECORD TYPE Users (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE,
+        roles           LIST<INT64>,
+        GRANT WRITE TO "_creator",
+        GRANT READ TO "_world"
+    );
+
+    // Private database (zone "Dinners"): one person's guests.
+    RECORD TYPE Guest (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE QUERYABLE,
+        name            STRING,
+        drinks          STRING,
+        likes           STRING,
+        notes           STRING,
+        dislikes        LIST<STRING>,
+        allergies       LIST<STRING>,
+        favorites       LIST<STRING>,
+        updatedAt       STRING,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    // Private database (zone "Dinners"): one person's dinners. The menu is JSON: [{dishId, reception, note}].
+    RECORD TYPE DinnerEvent (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE QUERYABLE,
+        date            STRING,
+        time            STRING,
+        title           STRING,
+        guestIds        LIST<STRING>,
+        menu            STRING,
+        beverages       STRING,
+        worked          STRING,
+        didnt           STRING,
+        notes           STRING,
+        have            LIST<STRING>,
+        updatedAt       STRING,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    // Public database: the family's shared recipes. Anyone signed in to iCloud can add one;
+    // only its creator can change it. Removal is a soft delete (archived = 1) so other phones see it.
+    RECORD TYPE Recipe (
+        "___createTime" TIMESTAMP,
+        "___createdBy"  REFERENCE,
+        "___etag"       STRING,
+        "___modTime"    TIMESTAMP QUERYABLE SORTABLE,
+        "___modifiedBy" REFERENCE,
+        "___recordID"   REFERENCE QUERYABLE,
+        name            STRING,
+        nameKey         STRING QUERYABLE,
+        course          STRING,
+        category        STRING,
+        mainIngredient  STRING,
+        style           INT64,
+        complexity      INT64,
+        prep            STRING,
+        cook            STRING,
+        total           STRING,
+        ingredients     LIST<STRING>,
+        instructions    STRING,
+        cuisine         STRING,
+        source          STRING,
+        stars           DOUBLE,
+        notes           STRING,
+        authorName      STRING,
+        archived        INT64 QUERYABLE,
+        updatedAt       STRING,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );

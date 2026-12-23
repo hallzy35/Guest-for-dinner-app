@@ -1,2 +1,16 @@
 node_modules/
 .DS_Store
+
+# iOS
+ios/DinnerKit/.build/
+ios/DinnerKit/.swiftpm/
+ios/*.xcodeproj/
+ios/build/
+ios/fastlane/report.xml
+ios/fastlane/README.md
+ios/fastlane/test_output/
+*.xcresult
+DerivedData/
+*.p8
+*.mobileprovision
+*.p12

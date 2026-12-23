@@ -1,0 +1,3 @@
+# Everything comes from the environment (GitHub secrets and variables), so nothing about the account is committed.
+app_identifier(ENV.fetch("APP_BUNDLE_ID"))
+team_id(ENV.fetch("APPLE_TEAM_ID"))

@@ -1,0 +1,127 @@
+# XcodeGen spec. CI runs `xcodegen generate` to make DoneLikeDinner.xcodeproj; the project file is not committed.
+name: DoneLikeDinner
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+  groupSortPosition: top
+configFiles:
+  Debug: Config/App.xcconfig
+  Release: Config/App.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    DEAD_CODE_STRIPPING: YES
+packages:
+  DinnerKit:
+    path: DinnerKit
+targets:
+  DoneLikeDinner:
+    type: application
+    platform: iOS
+    sources:
+      - path: DoneLikeDinner
+      - path: Shared
+    dependencies:
+      - package: DinnerKit
+      - target: DinnerWidgets
+    entitlements:
+      path: DoneLikeDinner/DoneLikeDinner.entitlements
+      properties:
+        com.apple.developer.icloud-container-identifiers: ["iCloud.$(APP_BUNDLE_ID)"]
+        com.apple.developer.icloud-services: [CloudKit]
+        com.apple.security.application-groups: ["group.$(APP_BUNDLE_ID)"]
+        aps-environment: development
+    info:
+      path: DoneLikeDinner/Info.plist
+      properties:
+        CFBundleDisplayName: Done Like Dinner
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.food-and-drink
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+          UIImageName: LaunchMark
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIBackgroundModes: [remote-notification]
+        NSCameraUsageDescription: Scan a cookbook page to turn it into a recipe. The page is read on this device and the photo isn’t kept.
+        NSCalendarsWriteOnlyAccessUsageDescription: Add your dinners to your calendar, with the guest list, menu and allergies in the notes.
+        CFBundleURLTypes:
+          - CFBundleURLName: donelikedinner
+            CFBundleURLSchemes: [donelikedinner]
+        DLDCloudKitContainer: iCloud.$(APP_BUNDLE_ID)
+        DLDAppGroup: group.$(APP_BUNDLE_ID)
+        DLDCloudKitEnabled: $(DLD_CLOUDKIT)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
+        PRODUCT_NAME: DoneLikeDinner
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: NO
+        ENABLE_PREVIEWS: YES
+  DinnerWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: DinnerWidgets
+      - path: Shared
+    dependencies:
+      - package: DinnerKit
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    entitlements:
+      path: DinnerWidgets/DinnerWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: ["group.$(APP_BUNDLE_ID)"]
+    info:
+      path: DinnerWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Done Like Dinner
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        DLDAppGroup: group.$(APP_BUNDLE_ID)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).widgets
+        PRODUCT_NAME: DinnerWidgets
+        SKIP_INSTALL: YES
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME: WidgetBackground
+  DoneLikeDinnerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: DoneLikeDinner
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID).uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  DoneLikeDinner:
+    build:
+      targets:
+        DoneLikeDinner: all
+        DoneLikeDinnerUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - DoneLikeDinnerUITests
+    archive:
+      config: Release

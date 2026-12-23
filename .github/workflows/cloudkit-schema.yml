@@ -1,0 +1,32 @@
+name: CloudKit schema
+
+# Loads ios/CloudKit/schema.ckdb into the iCloud container's Development environment.
+# Afterwards, deploy it to Production in CloudKit Console (TestFlight builds use Production).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  import:
+    runs-on: macos-26
+    env:
+      APP_BUNDLE_ID: ${{ vars.APP_BUNDLE_ID }}
+      APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+      CLOUDKIT_MANAGEMENT_TOKEN: ${{ secrets.CLOUDKIT_MANAGEMENT_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Select Xcode
+        run: ios/scripts/select-xcode.sh
+      - name: Import the schema
+        run: |
+          if [[ -z "$CLOUDKIT_MANAGEMENT_TOKEN" || -z "$APP_BUNDLE_ID" || -z "$APPLE_TEAM_ID" ]]; then
+            echo "::error::Set CLOUDKIT_MANAGEMENT_TOKEN, APP_BUNDLE_ID and APPLE_TEAM_ID first. See ios/README.md, step 5."
+            exit 1
+          fi
+          # cktool reads the token from the CLOUDKIT_MANAGEMENT_TOKEN environment variable, so nothing is saved to the keychain.
+          container="iCloud.$APP_BUNDLE_ID"
+          xcrun cktool validate-schema --team-id "$APPLE_TEAM_ID" --container-id "$container" --environment development --file ios/CloudKit/schema.ckdb
+          xcrun cktool import-schema --team-id "$APPLE_TEAM_ID" --container-id "$container" --environment development --file ios/CloudKit/schema.ckdb
+          echo "Imported. Now open CloudKit Console › $container › Deploy Schema Changes to put it in Production."
