@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   upload:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 60
     defaults:
       run:
